@@ -663,9 +663,9 @@ summary:focus-visible,
 }
 
 .site-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(190px, 0.45fr);
+  align-items: end;
   gap: 16px;
   padding: 22px 4px 0;
   color: var(--muted-soft);
@@ -679,6 +679,14 @@ summary:focus-visible,
 .footer-credit {
   display: grid;
   gap: 4px;
+}
+
+.footer-about {
+  display: grid;
+  gap: 6px;
+  width: min(100%, 240px);
+  justify-self: end;
+  align-self: end;
 }
 
 .disclaimer {
@@ -695,6 +703,7 @@ summary:focus-visible,
 
 .copyright {
   font-size: 0.8rem;
+  text-align: right;
 }
 
 .portfolio-button {
@@ -851,8 +860,7 @@ summary:focus-visible,
   }
 
   .site-footer {
-    align-items: flex-start;
-    flex-direction: column;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .about-link {
@@ -949,10 +957,19 @@ button:hover:not(:disabled) {
 
 @media (max-width: 760px) {
   .site-footer {
-    align-items: stretch;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .about-link {
     width: 100%;
+  }
+
+  .footer-about {
+    width: 100%;
+    justify-self: stretch;
+  }
+
+  .copyright {
+    text-align: left;
   }
 }
