@@ -1,5 +1,6 @@
 const API_URL = "/api/schedule";
 const EXPORT_SHEET_WIDTH = 1920;
+const UPLOAD_TIMEOUT_SECONDS = 120;
 const DAY_ORDER = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 const form = document.getElementById("upload-form");
@@ -16,6 +17,14 @@ const acceptTermsButton = document.getElementById("accept-terms");
 const closeTermsButton = document.getElementById("close-terms");
 const closeTermsSecondaryButton = document.getElementById("close-terms-secondary");
 const statusElement = document.getElementById("status");
+const uploadProgressElement = document.getElementById("upload-progress");
+const uploadCountdownElement = document.getElementById("upload-countdown");
+const uploadErrorDialog = document.getElementById("upload-error-dialog");
+const uploadErrorTitle = document.getElementById("upload-error-title");
+const uploadErrorMessage = document.getElementById("upload-error-message");
+const uploadErrorSuggestion = document.getElementById("upload-error-suggestion");
+const closeUploadErrorButton = document.getElementById("close-upload-error");
+const chooseAnotherFileButton = document.getElementById("choose-another-file");
 const alertsElement = document.getElementById("alerts");
 const resultElement = document.getElementById("result");
 const studentElement = document.getElementById("student");
@@ -47,6 +56,11 @@ applyTheme(savedTheme, false);
 
 closeTermsButton.addEventListener("click", () => termsDialog.close());
 closeTermsSecondaryButton.addEventListener("click", () => termsDialog.close());
+closeUploadErrorButton.addEventListener("click", () => uploadErrorDialog.close());
+chooseAnotherFileButton.addEventListener("click", () => {
+  uploadErrorDialog.close();
+  fileInput.click();
+});
 termsCheckbox.addEventListener("change", () => {
   acceptTermsButton.disabled = !termsCheckbox.checked;
 });
@@ -147,56 +161,99 @@ function applyTheme(theme, persist = true) {
 async function buildSchedule(file) {
   setLoading(true);
   clearOutput();
-  statusElement.textContent = "Reading your COR. This can take a few seconds for images…";
+  statusElement.textContent = "Your COR is being uploaded and processed…";
 
   const body = new FormData();
   body.append("file", file);
-
-  let response;
+  const controller = new AbortController();
+  const stopProgress = startUploadProgress(controller);
   try {
-    response = await fetch(API_URL, { method: "POST", body });
-  } catch (error) {
-    console.error("Schedule upload request failed", { url: API_URL, error });
-    showAlert(uploadFailureHint(file), "error");
-    setLoading(false);
-    return;
-  }
+    const response = await fetch(API_URL, {
+      method: "POST",
+      body,
+      signal: controller.signal,
+    });
 
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const message = response.status >= 500
-      ? uploadFailureHint(file, true)
-      : data.error || `Request failed (${response.status}).`;
-    showAlert(message, "error");
-    setLoading(false);
-    return;
-  }
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      showUploadError(
+        file,
+        "Upload failed",
+        data.error || `The server returned an error (${response.status}).`,
+      );
+      return;
+    }
 
-  try {
-    renderResult(data);
-    statusElement.textContent = "Schedule ready.";
+    try {
+      renderResult(data);
+      statusElement.textContent = "Schedule ready.";
+    } catch (error) {
+      console.error("Schedule response could not be displayed", { data, error });
+      showUploadError(
+        file,
+        "The schedule could not be displayed",
+        "The server returned a result, but this browser could not show it. Try again or use another file format.",
+      );
+    }
   } catch (error) {
-    console.error("Schedule response could not be displayed", { data, error });
-    showAlert(
-      `The server returned a schedule, but this browser could not display it. ${error?.message || ""}`.trim(),
-      "error",
-    );
+    if (error.name === "AbortError") {
+      showUploadError(
+        file,
+        "The upload timed out",
+        `No response arrived within ${Math.floor(UPLOAD_TIMEOUT_SECONDS / 60)} minutes. The free server may still be waking up or processing the file.`,
+      );
+    } else {
+      console.error("Schedule upload request failed", { url: API_URL, error });
+      showUploadError(
+        file,
+        "Couldn’t reach the server",
+        "The upload did not receive a response. Check your connection and try again.",
+      );
+    }
   } finally {
+    stopProgress();
     setLoading(false);
   }
 }
 
-function uploadFailureHint(file, serverResponded = false) {
+function startUploadProgress(controller) {
+  const deadline = Date.now() + UPLOAD_TIMEOUT_SECONDS * 1000;
+  uploadProgressElement.hidden = false;
+
+  const updateCountdown = () => {
+    const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+    const minutes = String(Math.floor(remaining / 60)).padStart(2, "0");
+    const seconds = String(remaining % 60).padStart(2, "0");
+    uploadCountdownElement.textContent = `Time left: ${minutes}:${seconds}`;
+  };
+
+  updateCountdown();
+  const interval = window.setInterval(updateCountdown, 1000);
+  const timeout = window.setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_SECONDS * 1000);
+
+  return () => {
+    window.clearInterval(interval);
+    window.clearTimeout(timeout);
+    uploadProgressElement.hidden = true;
+  };
+}
+
+function showUploadError(file, title, message) {
   const extension = file.name.split(".").pop().toLowerCase();
+  let suggestion;
   if (extension === "pdf") {
-    return serverResponded
-      ? "The server had trouble processing your PDF. Try again; if it keeps failing, upload a PNG or JPG version."
-      : "Couldn’t reach the server while uploading your PDF. Try again, or upload the COR as a PNG or JPG.";
+    suggestion = "If the PDF keeps failing, try uploading the same COR as a JPG or PNG instead.";
+  } else if (extension === "png") {
+    suggestion = "Try uploading the same COR as a JPG or PDF instead.";
+  } else {
+    suggestion = "Try uploading the same COR as a PNG or PDF instead.";
   }
-  const format = extension === "png" ? "PNG" : "JPG";
-  return serverResponded
-    ? `The server had trouble processing your ${format}. Check your connection and try again.`
-    : `Couldn’t reach the server while uploading your ${format}. Check your connection and try again.`;
+
+  uploadErrorTitle.textContent = title;
+  uploadErrorMessage.textContent = message;
+  uploadErrorSuggestion.textContent = suggestion;
+  statusElement.textContent = "";
+  if (!uploadErrorDialog.open) uploadErrorDialog.showModal();
 }
 
 function setLoading(isLoading) {
