@@ -9,7 +9,7 @@
     <link rel="shortcut icon" href="{{url_for('static', filename="sked_icon.png")}}" type="image/x-icon">
     <script src="{{ url_for('static', filename='vendor/html2canvas.min.js') }}" defer></script>
     <script src="{{ url_for('static', filename='vendor/jspdf.umd.min.js') }}" defer></script>
-    <script src="{{ url_for('static', filename='script.js', v='schedule-editor-5') }}" defer></script>
+    <script src="{{ url_for('static', filename='script.js', v='schedule-editor-6') }}" defer></script>
   </head>
   <body>
     <main class="page-shell">
@@ -40,12 +40,13 @@
         <section id="upload-progress" class="upload-progress" aria-label="Upload progress" hidden>
           <div class="upload-progress-copy">
             <p id="upload-progress-message" role="status" aria-live="polite">Waking the server and reading your COR…</p>
+            <p id="upload-progress-percent" class="upload-countdown" aria-live="off">Estimated: 1%</p>
             <p id="upload-countdown" class="upload-countdown" aria-live="off">Time left: 02:00</p>
           </div>
-          <div class="progress-track" role="progressbar" aria-label="Uploading and processing your COR">
+          <div id="upload-progress-track" class="progress-track" role="progressbar" aria-label="Estimated upload and processing progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="1">
             <span class="progress-indicator"></span>
           </div>
-          <p class="upload-progress-hint">The free server may take extra time to wake up after being idle. Please keep this page open.</p>
+          <p class="upload-progress-hint">Progress is an estimate while the server wakes up and processes your file. Keep this page open.</p>
         </section>
         <p class="status" id="status" role="status" aria-live="polite"></p>
       </section>

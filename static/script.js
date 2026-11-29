@@ -19,6 +19,9 @@ const closeTermsSecondaryButton = document.getElementById("close-terms-secondary
 const statusElement = document.getElementById("status");
 const uploadProgressElement = document.getElementById("upload-progress");
 const uploadCountdownElement = document.getElementById("upload-countdown");
+const uploadProgressPercentElement = document.getElementById("upload-progress-percent");
+const uploadProgressTrack = document.getElementById("upload-progress-track");
+const uploadProgressIndicator = uploadProgressTrack.querySelector(".progress-indicator");
 const uploadErrorDialog = document.getElementById("upload-error-dialog");
 const uploadErrorTitle = document.getElementById("upload-error-title");
 const uploadErrorMessage = document.getElementById("upload-error-message");
@@ -217,7 +220,8 @@ async function buildSchedule(file) {
 }
 
 function startUploadProgress(controller) {
-  const deadline = Date.now() + UPLOAD_TIMEOUT_SECONDS * 1000;
+  const startedAt = Date.now();
+  const deadline = startedAt + UPLOAD_TIMEOUT_SECONDS * 1000;
   uploadProgressElement.hidden = false;
 
   const updateCountdown = () => {
@@ -227,12 +231,29 @@ function startUploadProgress(controller) {
     uploadCountdownElement.textContent = `Time left: ${minutes}:${seconds}`;
   };
 
+  const updateEstimatedProgress = () => {
+    const elapsedSeconds = (Date.now() - startedAt) / 1000;
+    const fastPhaseSeconds = 4;
+    const estimated = elapsedSeconds <= fastPhaseSeconds
+      ? 1 + 39 * (elapsedSeconds / fastPhaseSeconds)
+      : 40 + 50 * Math.sqrt(
+        Math.min(1, (elapsedSeconds - fastPhaseSeconds) / (UPLOAD_TIMEOUT_SECONDS - fastPhaseSeconds)),
+      );
+    const percent = Math.min(90, Math.floor(estimated));
+    uploadProgressPercentElement.textContent = `Estimated: ${percent}%`;
+    uploadProgressTrack.setAttribute("aria-valuenow", String(percent));
+    uploadProgressIndicator.style.width = `${percent}%`;
+  };
+
   updateCountdown();
-  const interval = window.setInterval(updateCountdown, 1000);
+  updateEstimatedProgress();
+  const countdownInterval = window.setInterval(updateCountdown, 1000);
+  const progressInterval = window.setInterval(updateEstimatedProgress, 250);
   const timeout = window.setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_SECONDS * 1000);
 
   return () => {
-    window.clearInterval(interval);
+    window.clearInterval(countdownInterval);
+    window.clearInterval(progressInterval);
     window.clearTimeout(timeout);
     uploadProgressElement.hidden = true;
   };

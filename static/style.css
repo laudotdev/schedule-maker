@@ -301,21 +301,16 @@ summary:focus-visible,
 
 .progress-indicator {
   display: block;
-  width: 38%;
+  width: 1%;
   height: 100%;
   background: var(--rose);
-  animation: upload-progress-slide 1.4s ease-in-out infinite alternate;
+  transition: width 220ms linear;
 }
 
 .upload-progress-hint {
   color: var(--muted-soft);
   font-size: 0.78rem;
   line-height: 1.4;
-}
-
-@keyframes upload-progress-slide {
-  from { transform: translateX(-15%); }
-  to { transform: translateX(180%); }
 }
 
 .upload-progress:not([hidden]) + .status {
@@ -332,8 +327,7 @@ summary:focus-visible,
 
 @media (prefers-reduced-motion: reduce) {
   .progress-indicator {
-    width: 42%;
-    animation: none;
+    transition: none;
   }
 }
 
@@ -633,7 +627,6 @@ summary:focus-visible,
 .class-card {
   padding: 7px 9px 9px 14px;
   border: 1px solid var(--rose);
-  border-radius: 5px 0 0 5px;
   margin: 18px 0 16px;
   overflow-wrap: anywhere;
 }
